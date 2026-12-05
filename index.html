@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wirtualne Laboratorium: Praca i moc (Równia pochyła i dźwig)</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --accent: #f59e0b;
+    --accent-hover: #d97706;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --green: #10b981;
+    --red: #ef4444;
+    --blue: #38bdf8;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  body {
+    margin: 0; padding: 14px; background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column; align-items: center;
+  }
+  h1 {
+    margin: 0 0 12px 0; font-size: 1.35rem; color: var(--accent); text-align: center;
+    cursor: pointer; user-select: none;
+  }
+  .container {
+    display: flex; flex-wrap: wrap; gap: 18px; max-width: 1120px; width: 100%;
+    justify-content: center; align-items: flex-start;
+  }
+  .canvas-box {
+    position: relative; background: #162032; border: 2px solid #334155;
+    border-radius: 12px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+  }
+  canvas { display: block; cursor: crosshair; }
+  .controls {
+    flex: 1; min-width: 320px; max-width: 410px; background: var(--panel);
+    padding: 16px; border-radius: 12px; border: 1px solid #334155;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .card {
+    background: #0f172a; padding: 12px; border-radius: 8px; border: 1px solid #334155;
+  }
+  .card h3 {
+    margin: 0 0 8px 0; font-size: 0.9rem; color: var(--accent);
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  label.row-label {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 0.92rem; margin-bottom: 6px;
+  }
+  input[type="number"] {
+    width: 75px; padding: 5px; border-radius: 6px; border: 1px solid #475569;
+    background: #1e293b; color: #fff; font-size: 1rem; font-weight: bold; text-align: center;
+  }
+  input[type="range"] {
+    width: 100%; accent-color: var(--accent); cursor: pointer; margin: 4px 0 8px 0;
+  }
+  .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    flex: 1; padding: 9px 10px; border: none; border-radius: 8px; font-weight: bold;
+    font-size: 0.9rem; cursor: pointer; transition: 0.15s; color: #0f172a;
+  }
+  .btn-primary { background: var(--accent); }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: #475569; color: #fff; }
+  .btn-secondary:hover { background: #64748b; }
+  .btn-crane-mode { background: #475569; color: #fff; font-size: 0.85rem; padding: 7px 10px; }
+  .btn-crane-mode:hover { background: #64748b; }
+  .stopwatch {
+    font-family: 'Courier New', monospace; font-size: 2rem; font-weight: bold;
+    text-align: center; background: #020617; color: var(--blue);
+    padding: 8px; border-radius: 8px; border: 1px solid #1e293b; margin-bottom: 6px;
+  }
+  .info-row {
+    display: flex; justify-content: space-between; font-size: 0.88rem;
+    padding: 4px 0; border-bottom: 1px dashed #334155;
+  }
+  .info-row:last-child { border-bottom: none; }
+  .highlight { color: var(--blue); font-weight: bold; }
+  .hint { font-size: 0.8rem; color: var(--muted); line-height: 1.35; margin: 4px 0 0 0; }
+  .toggle-row { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; cursor: pointer; }
+  #teacherPanel {
+    display: none; border: 2px solid var(--green); background: #064e3b;
+  }
+  #teacherPanel h3 { color: #6ee7b7; }
+</style>
+</head>
+<body>
+
+<h1 id="mainTitle" title="Kliknij 3 razy, aby otworzyć panel nauczyciela">🏗️ Laboratorium: Praca i moc</h1>
+ <center>&copy Wacław Libront * Bobowa 2026</center><br>
+<div class="container">
+  <div class="canvas-box">
+    <canvas id="simCanvas" width="640" height="580"></canvas>
+  </div>
+
+  <div class="controls">
+    <!-- Krok 1: Numer w dzienniku -->
+    <div class="card">
+      <h3>1. Twoje dane (Numer z dziennika)</h3>
+      <label class="row-label">
+        <span>Numer w dzienniku (NR):</span>
+        <input type="number" id="studentNum" min="1" max="40" value="1">
+      </label>
+      <div class="info-row">
+        <span>Masa ciężaru <i>m</i>:</span>
+        <span class="highlight" id="massDisplay">55 kg</span>
+      </div>
+      <div class="info-row">
+        <span>Przyspieszenie ziemskie <i>g</i>:</span>
+        <span>9,81 m/s²</span>
+      </div>
+    </div>
+
+    <!-- Krok 2: Parametry równi / dźwigu -->
+    <div class="card">
+      <h3>2. Ustawienia układu</h3>
+      <label class="row-label">
+        <span>Kąt nachylenia <b>α</b>:</span>
+        <span class="highlight" id="angleDisplay">30° (Równia)</span>
+      </label>
+      <input type="range" id="angleSlider" min="15" max="90" step="1" value="90">
+      <div class="btn-group" style="margin-bottom: 8px;">
+        <button class="btn-secondary" style="font-size:0.8rem; padding:6px;" onclick="setAngle(20)">20°</button>
+        <button class="btn-secondary" style="font-size:0.8rem; padding:6px;" onclick="setAngle(30)">30°</button>
+        <button class="btn-secondary" style="font-size:0.8rem; padding:6px;" onclick="setAngle(45)">45°</button>
+        <button class="btn-secondary" style="font-size:0.8rem; padding:6px;" onclick="setAngle(60)">60°</button>
+        <button class="btn-crane-mode" onclick="setAngle(90)">90° (Dźwig)</button>
+      </div>
+
+      <label class="row-label">
+        <span>Współczynnik tarcia <b>f</b>:</span>
+        <span class="highlight" id="frictionDisplay">0,00 (brak tarcia)</span>
+      </label>
+      <input type="range" id="frictionSlider" min="0" max="0.50" step="0.05" value="0">
+      
+	  <p class="hint" id="frictionHint"></p>
+	  
+    </div>
+
+    <!-- Krok 3: Sterowanie i automatyczny stoper -->
+    <div class="card">
+      <h3>3. Silnik i automatyczny stoper</h3>
+      <div class="stopwatch" id="stopwatchDisplay">00.00 s</div>
+      <div class="btn-group">
+        <button class="btn-primary" id="btnEngine">▶ Start silnika</button>
+        <button class="btn-secondary" id="btnReset">↺ Reset (0 m)</button>
+      </div>
+      <!--
+	  <p class="hint">
+        Stoper włącza się i zatrzymuje <b>automatycznie</b> razem z silnikiem (działa też klawisz <b>SPACJA</b>).
+      </p>
+	  -->
+    </div>
+
+    <!-- Krok 4: Lupa -->
+   
+	
+    <!-- Ukryty panel nauczyciela -->
+    <div class="card" id="teacherPanel">
+      <h3>🔑 Panel Nauczyciela (Weryfikacja)</h3>
+      <div class="info-row"><span>Prędkość silnika v:</span><span id="tSpeed">-</span></div>
+      <div class="info-row"><span>Wysokość h / Droga s:</span><span id="tDist">-</span></div>
+      <div class="info-row"><span>Siła zsuwająca / ciężar Fs:</span><span id="tFs">-</span></div>
+      <div class="info-row"><span>Siła tarcia T:</span><span id="tFt">-</span></div>
+      <div class="info-row"><span>Siła ciągu silnika F:</span><span id="tFtotal">-</span></div>
+      <div class="info-row"><span>Praca całkowita W:</span><span id="tWork">-</span></div>
+      <div class="info-row"><span>Przyrost Ep (mgh) / Praca tarcia:</span><span id="tEpWt">-</span></div>
+      <div class="info-row"><span>Moc silnika P:</span><span id="tPower">-</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+
+// Elementy UI
+const studentInput = document.getElementById('studentNum');
+const massDisplay = document.getElementById('massDisplay');
+const angleSlider = document.getElementById('angleSlider');
+const angleDisplay = document.getElementById('angleDisplay');
+const frictionSlider = document.getElementById('frictionSlider');
+const frictionDisplay = document.getElementById('frictionDisplay');
+const frictionHint = document.getElementById('frictionHint');
+const stopwatchDisplay = document.getElementById('stopwatchDisplay');
+const btnEngine = document.getElementById('btnEngine');
+const btnReset = document.getElementById('btnReset');
+const lensToggle = document.getElementById('lensToggle');
+const teacherPanel = document.getElementById('teacherPanel');
+
+// Stałe geometryczne i fizyczne
+const G = 9.81;
+const GROUND_Y = 565;     // Wyraźny poziom ziemi z zapasem na dole
+const START_X = 165;      // Początek równi (x dla s = 0, h = 0)
+const RULER_X = 105;      // Pozycja pionowej linijki wysokości h
+const PX_PER_M = 48;      // Skala: 48 px = 1 metr (8 m = 384 px -> TOP_Y = 181, wieża dźwigu ma miejsce u góry!)
+const MAX_RAMP_S = 8.5;   // Maksymalna długość toru równi (w metrach)
+const MAX_CRANE_H = 8.0;  // Maksymalna wysokość podnoszenia dla dźwigu (żeby skrzynia nie wjechała w wysięgnik!)
+
+let studentN = 1;
+let mass = 55;
+let speed = 0.6;
+let angleDeg = 90;
+let mu = 0.0;
+
+let currentS = 0.0;       // Aktualna droga s [m]
+let engineRunning = false;
+let elapsedTime = 0.0;
+let lastFrameTime = performance.now();
+
+// Lupa
+let mouseX = 250;
+let mouseY = 400;
+let mouseInside = false;
+
+function setAngle(deg) {
+  angleSlider.value = deg;
+  updateGeometryParams();
+}
+
+function updateStudentParams() {
+  let val = parseInt(studentInput.value);
+  if (isNaN(val) || val < 1) val = 1;
+  if (val > 40) val = 40;
+  studentN = val;
+  mass = 50 + 5 * studentN;
+  // Unikalna prędkość dla każdego N (od 0.45 m/s do 1.25 m/s)
+  //speed = 0.45 + ((studentN * 11) % 17) * 0.05;
+  speed = +(0.50 + Math.random() * 1.10).toFixed(2);
+  massDisplay.textContent = `${mass} kg`;
+  resetSimulation();
+}
+
+function getMaxS() {
+  if (angleDeg === 90) {
+    return MAX_CRANE_H; // Dźwig zatrzymuje się na 7.00 m bezpiecznie pod hakiem i wysięgnikiem
+  }
+  const rad = angleDeg * Math.PI / 180;
+  // Ograniczenie zarówno długością równi (8.5 m), jak i maksymalną wysokością (8.0 m)
+  return Math.min(MAX_RAMP_S, 8.0 / Math.sin(rad));
+}
+
+function updateGeometryParams() {
+  angleDeg = parseInt(angleSlider.value);
+  mu = parseFloat(frictionSlider.value);
+
+  if (angleDeg === 90) {
+    angleDisplay.textContent = `90° (Pionowy dźwig)`;
+    frictionSlider.disabled = true;
+    frictionDisplay.textContent = `0,00 (swobodny zwis)`;
+    frictionHint.style.color = '#38bdf8';
+  } else {
+    angleDisplay.textContent = `${angleDeg}° (Równia pochyła)`;
+    frictionSlider.disabled = false;
+    frictionDisplay.textContent = mu === 0 ? `0,00 (brak tarcia)` : mu.toFixed(2).replace('.', ',');
+    frictionHint.style.color = '#94a3b8';
+  }
+  resetSimulation();
+}
+
+function resetSimulation() {
+  engineRunning = false;
+  currentS = 0.0;
+  elapsedTime = 0.0;
+  stopwatchDisplay.textContent = "00.00 s";
+  btnEngine.textContent = "▶ Start silnika";
+  updateTeacherPanel();
+}
+
+function toggleEngine() {
+  const maxS = getMaxS();
+  if (currentS >= maxS - 0.001) return;
+  engineRunning = !engineRunning;
+  btnEngine.textContent = engineRunning ? "⏸ Zatrzymaj silnik" : "▶ Wznów silnik";
+}
+
+studentInput.addEventListener('change', updateStudentParams);
+angleSlider.addEventListener('input', updateGeometryParams);
+frictionSlider.addEventListener('input', updateGeometryParams);
+btnEngine.addEventListener('click', toggleEngine);
+btnReset.addEventListener('click', resetSimulation);
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && document.activeElement !== studentInput) {
+    e.preventDefault();
+    toggleEngine();
+  }
+});
+
+// Ukryty panel nauczyciela (3 kliknięcia w tytuł)
+let titleClicks = 0;
+let titleClickTimer = null;
+document.getElementById('mainTitle').addEventListener('click', () => {
+  titleClicks++;
+  clearTimeout(titleClickTimer);
+  titleClickTimer = setTimeout(() => { titleClicks = 0; }, 800);
+  if (titleClicks >= 3) {
+    teacherPanel.style.display = teacherPanel.style.display === 'block' ? 'none' : 'block';
+    titleClicks = 0;
+    updateTeacherPanel();
+  }
+});
+
+function updateTeacherPanel() {
+  if (teacherPanel.style.display !== 'block') return;
+  const rad = angleDeg * Math.PI / 180;
+  const h = currentS * Math.sin(rad);
+  const Fs = mass * G * Math.sin(rad);
+  const Ft = (angleDeg === 90) ? 0 : (mu * mass * G * Math.cos(rad));
+  const Ftotal = Fs + Ft;
+  const Wtotal = Ftotal * currentS;
+  const Ep = mass * G * h;
+  const Wt = -Ft * currentS;
+  const P = elapsedTime > 0 ? (Wtotal / elapsedTime) : 0;
+
+  document.getElementById('tSpeed').textContent = `${speed.toFixed(2)} m/s`;
+  document.getElementById('tDist').textContent = `h = ${h.toFixed(2)} m | s = ${currentS.toFixed(2)} m`;
+  document.getElementById('tFs').textContent = `${Fs.toFixed(1)} N`;
+  document.getElementById('tFt').textContent = `${Ft.toFixed(1)} N`;
+  document.getElementById('tFtotal').textContent = `${Ftotal.toFixed(1)} N`;
+  document.getElementById('tWork').textContent = `${Wtotal.toFixed(1)} J`;
+  document.getElementById('tEpWt').textContent = `${Ep.toFixed(1)} J / ${Wt.toFixed(1)} J`;
+  document.getElementById('tPower').textContent = `${P.toFixed(1)} W`;
+}
+
+// Obsługa lupy
+function updatePointer(e) {
+  const rect = canvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  mouseX = (clientX - rect.left) * (canvas.width / rect.width);
+  mouseY = (clientY - rect.top) * (canvas.height / rect.height);
+  mouseInside = true;
+}
+
+canvas.addEventListener('mousemove', updatePointer);
+canvas.addEventListener('touchmove', (e) => { e.preventDefault(); updatePointer(e); }, {passive: false});
+canvas.addEventListener('mouseleave', () => { mouseInside = false; });
+
+function drawVerticalRuler(c, maxH) {
+  const topY = GROUND_Y - maxH * PX_PER_M;
+  c.fillStyle = '#f8fafc';
+  c.fillRect(RULER_X - 38, topY - 12, 38, maxH * PX_PER_M + 12);
+  c.strokeStyle = '#334155';
+  c.lineWidth = 2;
+  c.strokeRect(RULER_X - 38, topY - 12, 38, maxH * PX_PER_M + 12);
+
+  c.fillStyle = '#0f172a';
+  c.font = 'bold 11px monospace';
+  c.textAlign = 'right';
+
+  const maxDm = Math.round(maxH * 10);
+  for (let dm = 0; dm <= maxDm; dm++) {
+    const m = dm / 10;
+    const y = GROUND_Y - m * PX_PER_M;
+    c.beginPath();
+    if (dm % 10 === 0) {
+      c.lineWidth = 2;
+      c.moveTo(RULER_X - 18, y);
+      c.lineTo(RULER_X, y);
+      c.fillText(`${m.toFixed(0)}m`, RULER_X - 20, y + 4);
+    } else if (dm % 5 === 0) {
+      c.lineWidth = 1.5;
+      c.moveTo(RULER_X - 13, y);
+      c.lineTo(RULER_X, y);
+    } else {
+      c.lineWidth = 1;
+      c.moveTo(RULER_X - 7, y);
+      c.lineTo(RULER_X, y);
+    }
+    c.stroke();
+  }
+
+  c.fillStyle = '#94a3b8';
+  c.font = 'bold 12px sans-serif';
+  c.textAlign = 'center';
+  c.fillText('Wysokość h', RULER_X - 19, topY - 22);
+}
+
+function drawScene(c) {
+  // Tło
+  c.fillStyle = '#0f172a';
+  c.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Siatka pomocnicza w tle
+  c.strokeStyle = '#1e293b';
+  c.lineWidth = 1;
+  for (let x = 0; x < canvas.width; x += 24) {
+    c.beginPath(); c.moveTo(x, 0); c.lineTo(x, GROUND_Y); c.stroke();
+  }
+  for (let y = GROUND_Y; y >= 0; y -= 24) {
+    c.beginPath(); c.moveTo(0, y); c.lineTo(canvas.width, y); c.stroke();
+  }
+
+  const rad = angleDeg * Math.PI / 180;
+  const maxS = getMaxS();
+
+
+  // Wyraźny poziom ziemi / podłoża (na samym dole, z zapasem)
+  c.fillStyle = '#334155';
+  c.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+
+  // Kreskowanie geodezyjne gruntu
+  c.strokeStyle = '#64748b';
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(0, GROUND_Y);
+  c.lineTo(canvas.width, GROUND_Y);
+  c.stroke();
+
+  c.lineWidth = 1.5;
+  for (let gx = 10; gx < canvas.width; gx += 22) {
+    c.beginPath();
+    c.moveTo(gx, GROUND_Y);
+    c.lineTo(gx - 12, GROUND_Y + 14);
+    c.stroke();
+  }
+
+  c.fillStyle = '#e2e8f0';
+  c.font = 'bold 12px sans-serif';
+  c.textAlign = 'center';
+  //c.fillText('POZIOM ZIEMI / ODNIESIENIA: h = 0,00 m  |  START: s = 0,00 m', canvas.width / 2, GROUND_Y + 38);
+
+
+  // Pionowa linijka wysokości h
+  drawVerticalRuler(c, 8.0);
+
+  if (angleDeg === 90) {
+    // ================= TRYB 90°: PIONOWY DŹWIG BUDOWLANY =================
+    const boxW = 92;
+    const boxH = 54;
+    const towerX = 430;
+    const towerW = 36;
+    const boomY = 65;          // Wysięgnik wysoko u góry (65 px)
+    const hookAnchorX = 270;   // Punkt zaczepienia liny pod wysięgnikiem
+    const boxCenterX = hookAnchorX; // Idealnie w osi pionowej liny!
+
+    const boxBottomY = GROUND_Y - currentS * PX_PER_M;
+    const boxTopY = boxBottomY - boxH;
+
+    // Podstawa dźwigu na ziemi
+    c.fillStyle = '#92400e';
+    c.fillRect(towerX - 10, GROUND_Y - 12, towerW + 20, 12);
+
+    // Wieża dźwigu
+    c.fillStyle = '#d97706';
+    c.fillRect(towerX, boomY, towerW, GROUND_Y - boomY - 12);
+
+    // Kratownica wieży
+    c.strokeStyle = '#78350f';
+    c.lineWidth = 2;
+    for (let y = boomY + 10; y < GROUND_Y - 35; y += 30) {
+      c.beginPath();
+      c.moveTo(towerX, y); c.lineTo(towerX + towerW, y + 30);
+      c.moveTo(towerX + towerW, y); c.lineTo(towerX, y + 30);
+      c.stroke();
+    }
+
+    // Wysięgnik poziomy u góry + przeciwwaga z prawej strony
+    c.fillStyle = '#d97706';
+    c.fillRect(hookAnchorX - 35, boomY, (towerX + towerW + 65) - (hookAnchorX - 35), 22);
+    // Przeciwwaga betonowa z prawej strony
+    c.fillStyle = '#64748b';
+    c.fillRect(towerX + towerW + 30, boomY + 22, 32, 26);
+
+    // Wózek (wciągarka) na wysięgniku dokładnie nad środkiem skrzyni
+    c.fillStyle = '#475569';
+    c.fillRect(hookAnchorX - 16, boomY + 22, 32, 10);
+
+    // Pionowa lina dźwigu (idealnie prosta, od wózka do środka górnej krawędzi skrzyni!)
+    const hookCenterY = boxTopY - 14;
+    c.strokeStyle = '#cbd5e1';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(hookAnchorX, boomY + 32);
+    c.lineTo(hookAnchorX, hookCenterY);
+    c.stroke();
+
+    // Zawiesie i hak dokładnie nad środkiem skrzyni
+    c.fillStyle = '#94a3b8';
+    c.beginPath();
+    c.arc(hookAnchorX, hookCenterY, 7, 0, Math.PI * 2);
+    c.fill();
+
+    c.strokeStyle = '#94a3b8';
+    c.lineWidth = 2.5;
+    c.beginPath();
+    c.moveTo(hookAnchorX, hookCenterY + 5);
+    c.lineTo(boxCenterX - 18, boxTopY);
+    c.moveTo(hookAnchorX, hookCenterY + 5);
+    c.lineTo(boxCenterX + 18, boxTopY);
+    c.stroke();
+
+    // Skrzynia ładunkowa
+    c.fillStyle = '#0284c7';
+    c.fillRect(boxCenterX - boxW / 2, boxTopY, boxW, boxH);
+    c.strokeStyle = '#38bdf8';
+    c.lineWidth = 2.5;
+    c.strokeRect(boxCenterX - boxW / 2, boxTopY, boxW, boxH);
+
+    c.fillStyle = '#ffffff';
+    c.font = 'bold 15px sans-serif';
+    c.textAlign = 'center';
+    c.fillText(`${mass} kg`, boxCenterX, boxTopY + 32);
+
+    // Pozioma linia pomocnicza i żółta strzałka do pionowej linijki
+    c.strokeStyle = '#facc15';
+    c.setLineDash([5, 4]);
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(RULER_X + 12, boxBottomY);
+    c.lineTo(boxCenterX - boxW / 2, boxBottomY);
+    c.stroke();
+    c.setLineDash([]);
+
+    c.fillStyle = '#facc15';
+    c.beginPath();
+    c.moveTo(RULER_X + 1, boxBottomY);
+    c.lineTo(RULER_X + 13, boxBottomY - 6);
+    c.lineTo(RULER_X + 13, boxBottomY + 6);
+    c.closePath();
+    c.fill();
+
+  } else {
+    // ================= TRYB 15°–89°: RÓWNIA POCHYŁA =================
+    const topX = START_X + maxS * PX_PER_M * Math.cos(rad);
+    const topY = GROUND_Y - maxS * PX_PER_M * Math.sin(rad);
+
+    // Bryła równi (trójkąt prostokątny)
+    c.fillStyle = '#1e293b';
+    c.beginPath();
+    c.moveTo(START_X, GROUND_Y);
+    c.lineTo(topX, GROUND_Y);
+    c.lineTo(topX, topY);
+    c.closePath();
+    c.fill();
+
+    c.strokeStyle = '#475569';
+    c.lineWidth = 2;
+    c.stroke();
+
+    // Nawierzchnia równi (zmienia kolor przy tarciu > 0)
+    c.strokeStyle = mu > 0 ? '#f97316' : '#38bdf8';
+    c.lineWidth = 5;
+    c.beginPath();
+    c.moveTo(START_X, GROUND_Y);
+    c.lineTo(topX, topY);
+    c.stroke();
+
+    // Przymiar wzdłuż równi (droga s)
+    c.save();
+    c.translate(START_X, GROUND_Y);
+    c.rotate(-rad);
+
+    const rulerLenPx = maxS * PX_PER_M;
+    c.fillStyle = '#f8fafc';
+    c.fillRect(0, 4, rulerLenPx + 8, 28);
+    c.strokeStyle = '#334155';
+    c.lineWidth = 1.5;
+    c.strokeRect(0, 4, rulerLenPx + 8, 28);
+
+    c.fillStyle = '#0f172a';
+    c.font = 'bold 10px monospace';
+    c.textAlign = 'center';
+
+    const maxDm = Math.floor(maxS * 10);
+    for (let dm = 0; dm <= maxDm; dm++) {
+      const px = (dm / 10) * PX_PER_M;
+      c.beginPath();
+      if (dm % 10 === 0) {
+        c.lineWidth = 2;
+        c.moveTo(px, 4);
+        c.lineTo(px, 16);
+        c.fillText(`${dm / 10}m`, px, 27);
+      } else if (dm % 5 === 0) {
+        c.lineWidth = 1.5;
+        c.moveTo(px, 4);
+        c.lineTo(px, 13);
+      } else {
+        c.lineWidth = 1;
+        c.moveTo(px, 4);
+        c.lineTo(px, 9);
+      }
+      c.stroke();
+    }
+
+    // Pozycja skrzyni na równi (w układzie obróconym)
+    const boxPosPx = currentS * PX_PER_M;
+    const boxW = 68;
+    const boxH = 44;
+
+    // Lina wyciągarki równoległa do równi
+    c.strokeStyle = '#cbd5e1';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(boxPosPx + boxW, -boxH / 2);
+    c.lineTo(rulerLenPx + 14, -boxH / 2);
+    c.stroke();
+
+    // Skrzynia na równi
+    c.fillStyle = '#0284c7';
+    c.fillRect(boxPosPx, -boxH - 2, boxW, boxH);
+    c.strokeStyle = '#38bdf8';
+    c.lineWidth = 2;
+    c.strokeRect(boxPosPx, -boxH - 2, boxW, boxH);
+
+    // Napis masy na skrzyni
+    c.fillStyle = '#ffffff';
+    c.font = 'bold 13px sans-serif';
+    c.fillText(`${mass} kg`, boxPosPx + boxW / 2, -boxH / 2 + 4);
+
+    // Żółta linia i strzałka wskazująca drogę s na przymiarze równi
+	c.strokeStyle = '#facc15';
+    c.setLineDash([5, 4]);
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(boxPosPx, -60);
+    c.lineTo(boxPosPx, 0);
+    c.stroke();
+    c.setLineDash([]);
+	
+    c.fillStyle = '#facc15';
+    c.beginPath();
+    c.moveTo(boxPosPx, 0);
+    c.lineTo(boxPosPx - 6, -12);
+    c.lineTo(boxPosPx + 6, -12);
+    c.closePath();
+    c.fill();
+
+    // Wektor siły tarcia T (jeśli mu > 0)
+    if (mu > 0) {
+      c.strokeStyle = '#ef4444';
+      c.fillStyle = '#ef4444';
+      c.lineWidth = 3;
+      const arrowLen = 25 + mu * 60;
+      c.beginPath();
+      c.moveTo(boxPosPx, -8);
+      c.lineTo(boxPosPx - arrowLen, -8);
+      c.stroke();
+      // Grot
+      c.beginPath();
+      c.moveTo(boxPosPx - arrowLen - 6, -8);
+      c.lineTo(boxPosPx - arrowLen + 2, -13);
+      c.lineTo(boxPosPx - arrowLen + 2, -3);
+      c.closePath();
+      c.fill();
+      c.font = 'bold 12px sans-serif';
+      c.fillText('T', boxPosPx - arrowLen / 2, -16);
+    }
+
+    c.restore();
+
+    // Słupek z kołowrotkiem (wyciągarka) na szczycie równi
+    c.fillStyle = '#475569';
+    c.fillRect(topX - 4, topY - 38, 18, 38);
+    c.fillStyle = '#f59e0b';
+    c.beginPath();
+    c.arc(topX + 5, topY - 32, 11, 0, Math.PI * 2);
+    c.fill();
+	
+	//napis
+	c.fillStyle = '#94a3b8';
+	c.font = 'bold 12px sans-serif';
+	c.textAlign = 'center';
+	c.fillText('Droga s', topX + 40, topY);
+
+    // Łuk kąta alfa przy podstawie równi
+/*   
+   c.strokeStyle = '#facc15';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(START_X, GROUND_Y, 44, -rad, 0);
+    c.stroke();
+    c.fillStyle = '#facc15';
+    c.font = 'bold 13px sans-serif';
+    c.textAlign = 'left';
+    c.fillText(`α = ${angleDeg}°`, START_X + 50, GROUND_Y - 10);
+*/
+    // Współrzędne dolnej przedniej krawędzi skrzyni w układzie ekranu -> rzut na pionową linijkę h
+    const edgeScreenX = START_X + currentS * PX_PER_M * Math.cos(rad);
+    const edgeScreenY = GROUND_Y - currentS * PX_PER_M * Math.sin(rad);
+
+    c.strokeStyle = '#facc15';
+    c.setLineDash([5, 4]);
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(RULER_X + 12, edgeScreenY);
+    c.lineTo(edgeScreenX, edgeScreenY);
+    c.stroke();
+    c.setLineDash([]);
+
+    // Żółta strzałka przy pionowej linijce wysokości h
+    c.fillStyle = '#facc15';
+    c.beginPath();
+    c.moveTo(RULER_X + 1, edgeScreenY);
+    c.lineTo(RULER_X + 13, edgeScreenY - 6);
+    c.lineTo(RULER_X + 13, edgeScreenY + 6);
+    c.closePath();
+    c.fill();
+  }
+
+
+}
+
+function loop(now) {
+  const dt = (now - lastFrameTime) / 1000;
+  lastFrameTime = now;
+
+  if (engineRunning) {
+    const maxS = getMaxS();
+    currentS += speed * dt;
+    elapsedTime += dt;
+
+    if (currentS >= maxS) {
+      currentS = maxS;
+      engineRunning = false;
+      btnEngine.textContent = "✔ Osiągnięto górny limit";
+    }
+    stopwatchDisplay.textContent = elapsedTime.toFixed(2).padStart(5, '0') + " s";
+    updateTeacherPanel();
+  }
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawScene(ctx);
+
+  // Lupa z cyfrową plakietką odczytu h oraz s
+  if (mouseInside) {
+    const lensRadius = 78;
+    const zoom = 3.5;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(mouseX, mouseY, lensRadius, 0, Math.PI * 2);
+    ctx.clip();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(mouseX - lensRadius, mouseY - lensRadius, lensRadius * 2, lensRadius * 2);
+
+    ctx.translate(mouseX, mouseY);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-mouseX, -mouseY);
+
+    drawScene(ctx);
+    ctx.restore();
+
+    // Obramowanie szkła lupy
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(mouseX, mouseY, lensRadius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Czerwony krzyż celowniczy w środku lupy
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(mouseX - 18, mouseY);
+    ctx.lineTo(mouseX + 18, mouseY);
+    ctx.moveTo(mouseX, mouseY - 18);
+    ctx.lineTo(mouseX, mouseY + 18);
+    ctx.stroke();
+
+    // Obliczanie dokładnej wysokości h i drogi s w punkcie krzyża celowniczego
+    const rad = angleDeg * Math.PI / 180;
+    const cursorH = Math.max(0, (GROUND_Y - mouseY) / PX_PER_M);
+    const dx = mouseX - START_X;
+    const dy = GROUND_Y - mouseY;
+    const cursorS = Math.max(0, (dx * Math.cos(rad) + dy * Math.sin(rad)) / PX_PER_M);
+
+    // Cyfrowa plakietka pod lupą
+    const badgeW = angleDeg === 90 ? 115 : 175;
+    const badgeH = 26;
+    let badgeX = mouseX - badgeW / 2;
+    let badgeY = mouseY + lensRadius + 8;
+
+    // Zabezpieczenie przed wyjściem plakietki poza ekran
+    if (badgeY + badgeH > canvas.height - 5) badgeY = mouseY - lensRadius - badgeH - 8;
+    if (badgeX < 5) badgeX = 5;
+    if (badgeX + badgeW > canvas.width - 5) badgeX = canvas.width - badgeW - 5;
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#facc15';
+    ctx.font = 'bold 12px monospace';
+    ctx.textAlign = 'center';
+    if (angleDeg === 90) {
+      ctx.fillText(`h = ${cursorH.toFixed(2)} m`, badgeX + badgeW / 2, badgeY + 17);
+    } else {
+      ctx.fillText(`h = ${cursorH.toFixed(2)} m | s = ${cursorS.toFixed(2)} m`, badgeX + badgeW / 2, badgeY + 17);
+    }
+  }
+
+  requestAnimationFrame(loop);
+}
+
+// Inicjalizacja
+updateStudentParams();
+updateGeometryParams();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
